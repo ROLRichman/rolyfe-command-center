@@ -5,6 +5,11 @@
 </style>
 <style id="owner-department-style">
 :root{--bg:#10222c;--panel:#1b303e;--line:#456073;--gold:#f5d184;--mint:#a2ebca;--muted:#c0d0da;--wash:#395461;--field:#11232f;--accent:#b4d9ea}
+body:not([data-desk])[data-entry=funding]{--bg:#1d3532;--panel:#304c47;--wash:#4b7368;--line:#5d7c71}
+body:not([data-desk])[data-entry=trading]{--bg:#1a2e43;--panel:#304761;--wash:#52749a;--line:#6382a2}
+body:not([data-desk])[data-entry=education]{--bg:#30283f;--panel:#463b5a;--wash:#71618d;--line:#7b6a94}
+body:not([data-desk])[data-entry=sports]{--bg:#183641;--panel:#2e4b58;--wash:#4b7785;--line:#5b8292}
+body:not([data-desk])[data-entry=games]{--bg:#382b3e;--panel:#4c3d55;--wash:#81698a;--line:#826d8d}
 body[data-desk=email]{--bg:#152635;--panel:#233849;--wash:#365f75;--accent:#b4d9ea}
 body[data-desk=campaigns]{--bg:#2a2030;--panel:#3b3044;--wash:#6c4868;--field:#241e32;--accent:#ebc4e7;--line:#705a79}
 body[data-desk=machines]{--bg:#162b2b;--panel:#243d3a;--wash:#467165;--field:#172b2a;--accent:#b0e6cb;--line:#53796d}
@@ -50,7 +55,7 @@ function clearSession(){epoch++;token=null;clearTimeout(sessionTimer);items=[];e
 $("signin").addEventListener("submit",async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;notify("Signing in…");let current=++epoch;
  try{const d=await request("/auth/v1/token?grant_type=password",{method:"POST",body:{email:$("email").value.trim(),password:$("password").value},auth:false});$("password").value="";if(current!==epoch)return;token=d.access_token;if(!token)throw new Error("No session returned.");
  const allow=await request("/rest/v1/rol_backoffice_owners?select=user_id&limit=1");if(current!==epoch)return;if(!Array.isArray(allow)||allow.length!==1){clearSession();throw new Error("This account is not approved for owner operations.");}
- $("login").hidden=true;$("office").hidden=false;$("logout").hidden=false;showDesk("email");sessionTimer=setTimeout(()=>{clearSession();notify("Session expired. Sign in again.");},Math.max(1,Math.min(Number(d.expires_in)||3600,3600))*1000);await load();notify("Owner account verified.");
+ $("login").hidden=true;$("office").hidden=false;$("logout").hidden=false;showDesk(Object.prototype.hasOwnProperty.call(entryLabels,entryName)?"machines":"email");sessionTimer=setTimeout(()=>{clearSession();notify("Session expired. Sign in again.");},Math.max(1,Math.min(Number(d.expires_in)||3600,3600))*1000);await load();notify("Owner account verified.");
  }catch(e){clearSession();notify(e.message)}finally{btn.disabled=false}});
 $("logout").onclick=async()=>{try{await request("/auth/v1/logout?scope=local",{method:"POST"})}catch{}finally{clearSession();notify("Signed out.")}};
 function node(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el}
@@ -72,7 +77,7 @@ function render(){const root=$("queue");root.replaceChildren();for(const s of ["
 $("draft").addEventListener("submit",async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;try{const body={provider:$("provider").value,recipient:$("recipient").value.trim(),subject:$("subject").value.trim(),body:$("body").value,thread_url:validThread($("thread").value.trim())};if(editId){const item=items.find(i=>i.id===editId);if(!item||item.status==="approved")throw Error("Return to pending before editing.");const rows=await request("/rest/v1/rol_email_approvals?id=eq."+encodeURIComponent(editId)+"&updated_at=eq."+encodeURIComponent(item.updated_at),{method:"PATCH",body,returnRows:true});if(rows.length!==1)throw Error("Draft changed elsewhere. Refresh first.");}else await request("/rest/v1/rol_email_approvals",{method:"POST",body,returnRows:true});editing(null);await load();notify("Draft saved. No email sent.");}catch(e){notify(e.message)}finally{btn.disabled=false}});
 $("refresh").onclick=()=>load().then(()=>notify("Queue refreshed.")).catch(e=>notify(e.message));$("filter").onchange=render;$("openMailbox").onclick=()=>window.open($("mailbox").value,"_blank","noopener,noreferrer");
 
-const ownerDesks=["email","campaigns","machines","workspaces","agent"];
+const ownerDesks=["email","campaigns","machines","workspaces","agent"];const entryLabels={funding:"Funding & Real Estate",trading:"Trading & Markets",education:"Education & Family",sports:"Sports & Media",games:"Games & Experiences"};const entryName=new URLSearchParams(location.search).get("from");if(Object.prototype.hasOwnProperty.call(entryLabels,entryName)){document.body.dataset.entry=entryName;$("login").querySelector("h2").textContent=entryLabels[entryName]+" · Owner sign-in";}
 function showDesk(d){if(!token||$("office").hidden||!ownerDesks.includes(d))return;document.body.dataset.desk=d;for(const k of ownerDesks){$("desk-"+k).hidden=k!==d;document.querySelector('[data-desk-button="'+k+'"]').setAttribute("aria-current",String(k===d))}window.scrollTo({top:0,behavior:"auto"});}
 document.querySelectorAll("[data-desk-button]").forEach(b=>b.addEventListener("click",()=>showDesk(b.dataset.deskButton)));
 $("agentFloat").onclick=()=>showDesk("agent");
